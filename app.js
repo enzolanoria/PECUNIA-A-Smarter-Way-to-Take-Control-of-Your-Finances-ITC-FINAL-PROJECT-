@@ -50,6 +50,20 @@
     info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/>',
     savings: '<path d="M19.5 10.5a7.5 7.5 0 0 0-14.2-1.2M4.5 10.5l.8-3.2 3.1 1.2M4.5 13.5a7.5 7.5 0 0 0 14.2 1.2m.8-1.2-.8 3.2-3.1-1.2"/>'
   };
+  const mascotPoseClasses = {
+    idle: ["hover:scale-105"],
+    waving: ["rotate-3", "scale-105", "animate-bounce"],
+    thinking: ["-translate-y-1", "rotate-3", "animate-pulse"],
+    celebrating: ["scale-105", "animate-bounce"],
+    sleeping: ["-translate-y-1", "opacity-80", "animate-pulse"]
+  };
+  const mascotPoseLabels = {
+    idle: "resting",
+    waving: "waving",
+    thinking: "thinking",
+    celebrating: "celebrating",
+    sleeping: "sleeping"
+  };
 
   function defaultState() {
     return {
@@ -62,7 +76,9 @@
       activeAccountId: "account-wallet",
       transactions: [],
       notifications: [],
-      savingsBalance: 0
+      savingsBalance: 0,
+      savingsTarget: 1750,
+      savingsGoals: []
     };
   }
 
@@ -75,6 +91,15 @@
       if (!Array.isArray(next.accounts) || next.accounts.length === 0) next.accounts = fallback.accounts;
       if (!Array.isArray(next.transactions)) next.transactions = [];
       if (!Array.isArray(next.notifications)) next.notifications = [];
+      if (!Number.isFinite(Number(next.savingsBalance)) || Number(next.savingsBalance) < 0) next.savingsBalance = 0;
+      if (!Number.isFinite(Number(next.savingsTarget)) || Number(next.savingsTarget) <= 0) next.savingsTarget = fallback.savingsTarget;
+      if (!Array.isArray(next.savingsGoals)) next.savingsGoals = [];
+      else next.savingsGoals = next.savingsGoals.filter((goal) => goal && typeof goal === "object").map((goal, index) => ({
+        id: String(goal.id || "savings-goal-" + index),
+        name: String(goal.name || "Savings goal").slice(0, 40),
+        target: Number.isFinite(Number(goal.target)) && Number(goal.target) > 0 ? Number(goal.target) : fallback.savingsTarget,
+        saved: Number.isFinite(Number(goal.saved)) && Number(goal.saved) > 0 ? Number(goal.saved) : 0
+      }));
       if (!next.accounts.some((account) => account.id === next.activeAccountId)) next.activeAccountId = next.accounts[0].id;
       return next;
     } catch (error) {
@@ -95,18 +120,69 @@
   let introDockTimer = null;
   let toastTimer = null;
   let mascotTipIndex = 0;
-  let pointerFrame = 0;
+  let mascotPoseTimer = null;
+  let currentMascotPose = "idle";
   let mascotHomeParent = null;
   let mascotHomeNext = null;
+  let savingsDialogMode = "contribute";
 
   const $ = (selector, root) => (root || document).querySelector(selector);
   const $$ = (selector, root) => Array.from((root || document).querySelectorAll(selector));
   const authScreen = $("#authScreen");
   const appShell = $("#appShell");
   const entryDialog = $("#entryDialog");
+  const savingsDialog = $("#savingsDialog");
   const entryForm = $("#entryForm");
   const transactionFields = $("#transactionFields");
   const accountFields = $("#accountFields");
+
+  function Mascot({ pose = "idle", className = "h-full w-full" } = {}) {
+    const initialPose = Object.prototype.hasOwnProperty.call(mascotPoseClasses, pose) ? pose : "idle";
+    const root = document.createElement("div");
+    root.className = "pecunia-mascot relative grid place-items-center origin-bottom transition-transform duration-300 ease-out motion-reduce:transition-none motion-reduce:animate-none " + className;
+    root.setAttribute("role", "img");
+    root.appendChild($("#mascotTemplate").content.cloneNode(true));
+    const indicator = document.createElement("span");
+    indicator.className = "mascot-pose-indicator";
+    indicator.setAttribute("aria-hidden", "true");
+    root.appendChild(indicator);
+    root.setPose = (nextPose) => {
+      const validPose = Object.prototype.hasOwnProperty.call(mascotPoseClasses, nextPose) ? nextPose : "idle";
+      Object.values(mascotPoseClasses).forEach((classList) => root.classList.remove(...classList));
+      root.classList.add(...mascotPoseClasses[validPose]);
+      root.dataset.pose = validPose;
+      root.setAttribute("aria-label", "Zeno, the PECUNIA mascot, " + mascotPoseLabels[validPose] + " pose");
+      return root;
+    };
+    root.setPose(initialPose);
+    return root;
+  }
+
+  // Usage: PECUNIA.Mascot({ pose: "waving", className: "absolute right-4 bottom-4 h-40 w-40" }).setPose("celebrating")
+  window.PECUNIA = window.PECUNIA || {};
+  window.PECUNIA.Mascot = Mascot;
+  window.PECUNIA.setMascotPose = setMascotPose;
+
+  function restingMascotPose() {
+    if (activeView === "savings") return savingsMood().pose;
+    return activeView === "settings" ? "sleeping" : "idle";
+  }
+
+  function setMascotPose(pose, duration) {
+    const nextPose = Object.prototype.hasOwnProperty.call(mascotPoseClasses, pose) ? pose : "idle";
+    const figure = $("#mascotFigure");
+    const mascot = $(".pecunia-mascot", figure);
+    currentMascotPose = nextPose;
+    if (mascot) {
+      mascot.setPose(nextPose);
+    }
+    if (figure) {
+      figure.dataset.pose = nextPose;
+      figure.setAttribute("aria-label", "Zeno, the PECUNIA mascot, " + mascotPoseLabels[nextPose] + (activeView === "savings" ? ". Drag to rotate or activate to wave." : ". Drag to rotate or activate for a money tip."));
+    }
+    clearTimeout(mascotPoseTimer);
+    mascotPoseTimer = duration ? setTimeout(() => setMascotPose(restingMascotPose()), duration) : null;
+  }
 
   function persist() {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (error) { /* The app remains usable for this visit. */ }
@@ -234,6 +310,10 @@
     state.lastView = view;
     persist();
     closePopovers();
+    if (view !== "home") $("#companionBubble").classList.add("is-closed");
+    positionMascotForView(view);
+    if (view === "savings") renderSavings();
+    setMascotPose(view === "savings" ? savingsMood().pose : view === "settings" ? "sleeping" : "idle");
     if (!keepScroll) window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
@@ -254,6 +334,7 @@
   function renderAll() {
     renderHeader();
     renderHome();
+    renderSavings();
     renderAccounts();
     renderTransactions();
   }
@@ -270,6 +351,87 @@
     } else {
       $("#spendingFootnote").textContent = "Your spending picture will take shape as you log expenses.";
     }
+  }
+
+  function savingsMood() {
+    const balance = Math.max(0, Number(state.savingsBalance) || 0);
+    const target = Math.max(1, Number(state.savingsTarget) || 1750);
+    const progress = balance / target;
+    if (balance <= 0) return { pose: "sleeping", message: "A first step starts your savings story." };
+    if (progress < 0.25) return { pose: "thinking", message: "A lovely start. Keep going at a pace that works for you." };
+    if (progress < 1) return { pose: "waving", message: "Look at you go! You're getting closer to your target." };
+    return { pose: "celebrating", message: "Target reached! You made it happen." };
+  }
+
+  function renderSavings() {
+    const balance = Math.max(0, Number(state.savingsBalance) || 0);
+    const target = Math.max(1, Number(state.savingsTarget) || 1750);
+    const percent = Math.min(100, Math.round((balance / target) * 100));
+    const fill = $("#savingsProgressFill");
+    const track = $("#savingsProgressTrack");
+    const goals = $("#savingsGoals");
+    if (!fill || !track || !goals) return;
+
+    $("#savingsPercentage").textContent = percent + "%";
+    $("#savingsMascotMessage").textContent = savingsMood().message;
+    $("#savingsAmountProgress").textContent = money(balance) + " / " + money(target);
+    fill.style.width = percent + "%";
+    track.setAttribute("aria-valuenow", String(percent));
+    track.setAttribute("aria-valuetext", percent + "% of savings target");
+
+    if (!state.savingsGoals.length) {
+      goals.innerHTML = '<div class="savings-empty"><span class="savings-empty-icon" aria-hidden="true">✳</span><strong>A goal gives your savings a destination.</strong><p>Name something you’re looking forward to and track its progress here.</p><button class="text-link" type="button" data-savings-action="goal">Create your first goal <span aria-hidden="true">→</span></button></div>';
+      return;
+    }
+
+    goals.innerHTML = state.savingsGoals.map((goal) => {
+      const goalTarget = Math.max(1, Number(goal.target) || 1);
+      const saved = Math.max(0, Number(goal.saved) || 0);
+      const goalPercent = Math.min(100, Math.round((saved / goalTarget) * 100));
+      return '<article class="savings-goal-card">' +
+        '<div class="savings-goal-top"><span class="savings-goal-icon" aria-hidden="true">' + svgIcon("savings") + '</span>' +
+        '<div class="savings-goal-copy"><h3>' + esc(goal.name || "Savings goal") + '</h3><p>' + (goalPercent >= 100 ? "Goal reached" : "Keep it going") + '</p></div>' +
+        '<strong class="savings-goal-target">' + money(goalTarget) + '</strong></div>' +
+        '<div class="savings-goal-track" role="progressbar" aria-label="' + esc(goal.name || "Savings goal") + ' progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + goalPercent + '"><span style="width:' + goalPercent + '%"></span></div>' +
+        '<div class="savings-goal-footer"><span>' + money(saved) + ' saved</span><span>' + goalPercent + '%</span></div>' +
+        '</article>';
+    }).join("");
+  }
+
+  function positionMascotForView(view) {
+    const stage = $("#mascotStage");
+    const bubble = $("#companionBubble");
+    if (!stage) return;
+
+    if (view === "savings") {
+      const model = $("#mascotMount model-viewer");
+      if (model) {
+        model.setAttribute("camera-orbit", "0deg 75deg auto");
+        if (typeof model.jumpCameraToGoal === "function") model.jumpCameraToGoal();
+      }
+      clearInterval(introTimer);
+      clearTimeout(introDockTimer);
+      introTimer = null;
+      introDockTimer = null;
+      stage.classList.remove("is-docked", "is-intro");
+      stage.classList.add("is-savings");
+      if (bubble) bubble.classList.add("is-closed");
+      const well = $("#savingsMascotWell");
+      if (well && stage.parentNode !== well) well.appendChild(stage);
+      return;
+    }
+
+    if (view === "home") {
+      stage.classList.remove("is-docked", "is-savings", "is-intro");
+      if (mascotHomeParent && stage.parentNode !== mascotHomeParent) {
+        mascotHomeParent.insertBefore(stage, mascotHomeNext && mascotHomeNext.parentNode === mascotHomeParent ? mascotHomeNext : null);
+      }
+      return;
+    }
+
+    if (bubble) bubble.classList.add("is-closed");
+    stage.classList.remove("is-savings");
+    dockMascot(true);
   }
 
   function createEmptyState(title, description, buttonText, entryType, large) {
@@ -540,6 +702,7 @@
     setView("home");
     renderAll();
     startWelcome();
+    setMascotPose("celebrating", 1100);
   }
 
   function signOut() {
@@ -568,10 +731,10 @@
     const bubble = $("#companionBubble");
     const text = $("#mascotText");
     const actions = $("#bubbleActions");
-    stage.classList.remove("is-docked");
+    stage.classList.remove("is-docked", "is-savings");
     stage.classList.add("is-intro");
     bubble.classList.remove("is-closed");
-    $("#bubbleKicker").textContent = "YOUR PECUNIA PAL";
+    $("#bubbleKicker").textContent = "ZENO · YOUR PECUNIA PAL";
     actions.innerHTML =
       '<button type="button" class="bubble-action bubble-action--primary" data-mascot-action="cash-in">Log Cash In</button>' +
       '<button type="button" class="bubble-action" data-mascot-action="accounts">View Accounts</button>' +
@@ -596,8 +759,10 @@
   function dockMascot(closeBubble) {
     const stage = $("#mascotStage");
     clearInterval(introTimer);
+    clearTimeout(introDockTimer);
     introTimer = null;
-    stage.classList.remove("is-intro");
+    introDockTimer = null;
+    stage.classList.remove("is-intro", "is-savings");
     stage.classList.add("is-docked");
     if (stage.parentNode !== appShell) appShell.appendChild(stage);
     if (closeBubble) $("#companionBubble").classList.add("is-closed");
@@ -613,7 +778,7 @@
     const stage = $("#mascotStage");
     if (!stage.classList.contains("is-docked")) dockMascot(false);
     bubble.classList.remove("is-closed");
-    $("#bubbleKicker").textContent = "A LITTLE MONEY TIP";
+    $("#bubbleKicker").textContent = "A LITTLE MONEY TIP FROM ZENO";
     $("#mascotText").textContent = tips[mascotTipIndex % tips.length];
     mascotTipIndex += 1;
     $("#bubbleActions").innerHTML =
@@ -718,6 +883,107 @@
     else entryDialog.removeAttribute("open");
   }
 
+  function openSavingsDialog(mode) {
+    savingsDialogMode = mode === "goal" || mode === "target" ? mode : "contribute";
+    const nameField = $("#savingsGoalNameField");
+    const selectField = $("#savingsGoalSelectField");
+    const nameInput = $("#savingsGoalName");
+    const amountInput = $("#savingsAmount");
+    const select = $("#savingsGoalSelect");
+    const isGoal = savingsDialogMode === "goal";
+    const isTarget = savingsDialogMode === "target";
+
+    $("#savingsForm").reset();
+    $("#savingsDialogError").classList.add("is-hidden");
+    nameField.hidden = !isGoal;
+    nameInput.required = isGoal;
+    selectField.hidden = isGoal || isTarget || !state.savingsGoals.length;
+    select.innerHTML = '<option value="">Overall savings</option>' + state.savingsGoals.map((goal) =>
+      '<option value="' + esc(goal.id) + '">' + esc(goal.name || "Savings goal") + "</option>"
+    ).join("");
+
+    if (isGoal) {
+      $("#savingsDialogEyebrow").textContent = "MAKE A PLAN";
+      $("#savingsDialogTitle").textContent = "Create a savings goal";
+      $("#savingsDialogSubtitle").textContent = "Give your next milestone a name and a target.";
+      $("#savingsAmountLabel").textContent = "Goal target";
+      $("#saveSavingsButton").textContent = "Create goal";
+      $("#savingsDialogIcon").innerHTML = svgIcon("savings");
+      amountInput.value = "";
+    } else if (isTarget) {
+      $("#savingsDialogEyebrow").textContent = "YOUR SAVINGS";
+      $("#savingsDialogTitle").textContent = "Set your target";
+      $("#savingsDialogSubtitle").textContent = "Choose the amount you’re working toward.";
+      $("#savingsAmountLabel").textContent = "Savings target";
+      $("#saveSavingsButton").textContent = "Save target";
+      $("#savingsDialogIcon").innerHTML = svgIcon("savings");
+      amountInput.value = String(Number(state.savingsTarget) || 1750);
+    } else {
+      $("#savingsDialogEyebrow").textContent = "YOUR SAVINGS";
+      $("#savingsDialogTitle").textContent = "Add savings";
+      $("#savingsDialogSubtitle").textContent = "Add an amount to your savings progress.";
+      $("#savingsAmountLabel").textContent = "Amount to add";
+      $("#saveSavingsButton").textContent = "Add savings";
+      $("#savingsDialogIcon").innerHTML = svgIcon("savings");
+      amountInput.value = "";
+    }
+
+    if (typeof savingsDialog.showModal === "function") savingsDialog.showModal();
+    else savingsDialog.setAttribute("open", "");
+    setTimeout(() => (isGoal ? nameInput : amountInput).focus(), 40);
+  }
+
+  function closeSavingsDialog() {
+    if (typeof savingsDialog.close === "function" && savingsDialog.open) savingsDialog.close();
+    else savingsDialog.removeAttribute("open");
+  }
+
+  function saveSavingsAction(event) {
+    event.preventDefault();
+    const amount = Number($("#savingsAmount").value);
+    const name = $("#savingsGoalName").value.trim();
+    const nameInput = $("#savingsGoalName");
+    const amountInput = $("#savingsAmount");
+    if (!$("#savingsForm").reportValidity()) return;
+    if (!Number.isFinite(amount) || amount <= 0) {
+      $("#savingsDialogError").textContent = "Enter an amount greater than zero.";
+      $("#savingsDialogError").classList.remove("is-hidden");
+      amountInput.focus();
+      return;
+    }
+    if (savingsDialogMode === "goal" && !name) {
+      nameInput.focus();
+      return;
+    }
+
+    const roundedAmount = Math.round(amount * 100) / 100;
+    let toastMessage = "Savings updated.";
+    if (savingsDialogMode === "goal") {
+      state.savingsGoals.push({
+        id: "savings-goal-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6),
+        name,
+        target: roundedAmount,
+        saved: 0
+      });
+      toastMessage = name + " goal created.";
+    } else if (savingsDialogMode === "target") {
+      state.savingsTarget = roundedAmount;
+      toastMessage = "Savings target updated.";
+    } else {
+      state.savingsBalance = (Number(state.savingsBalance) || 0) + roundedAmount;
+      const goalId = $("#savingsGoalSelect").value;
+      const goal = state.savingsGoals.find((item) => item.id === goalId);
+      if (goal) goal.saved = (Number(goal.saved) || 0) + roundedAmount;
+      toastMessage = "Savings added. Your progress is up to date.";
+    }
+
+    persist();
+    closeSavingsDialog();
+    renderAll();
+    setMascotPose(activeView === "savings" ? savingsMood().pose : "celebrating", activeView === "savings" ? 1200 : 1100);
+    showToast(toastMessage);
+  }
+
   function addNotification(transaction) {
     const category = categoryFor(transaction.category, transaction.type);
     state.notifications.unshift({
@@ -773,9 +1039,11 @@
     renderAll();
     if (!previous) {
       if (transaction.type === "income") {
+        setMascotPose("celebrating", 1500);
         celebrateMascot();
         showToast("Cash in saved. Your balance is up to date.");
       } else {
+        setMascotPose("thinking", 850);
         startleMascot();
         showToast("Cash out saved. Your balance is up to date.");
       }
@@ -810,6 +1078,7 @@
     closeEntryDialog();
     renderAll();
     setView("accounts");
+    setMascotPose("celebrating", 1200);
     showToast(name + " is ready to use.");
   }
 
@@ -825,6 +1094,7 @@
     persist();
     closeEntryDialog();
     renderAll();
+    setMascotPose("celebrating", 1200);
     showToast("Profile details saved.");
   }
 
@@ -904,7 +1174,7 @@
 
   function mascotAnimation(className) {
     const figure = $("#mascotFigure");
-    figure.classList.remove("mascot-spin", "mascot-shock", "mascot-celebrate");
+    figure.classList.remove("mascot-shock", "mascot-celebrate");
     void figure.offsetWidth;
     figure.classList.add(className);
     setTimeout(() => figure.classList.remove(className), className === "mascot-celebrate" ? 1500 : 1000);
@@ -946,7 +1216,11 @@
 
   function setupModel() {
     const figure = $("#mascotFigure");
-    const model = $("#mascotModel");
+    const mount = $("#mascotMount");
+    const visual = Mascot({ pose: "idle", className: "h-full w-full" });
+    mount.replaceChildren(visual);
+    setMascotPose("idle");
+    const model = $("model-viewer", visual);
     mascotHomeParent = $("#mascotStage").parentNode;
     mascotHomeNext = $("#mascotStage").nextSibling;
     model.addEventListener("load", () => figure.classList.remove("is-fallback"));
@@ -957,31 +1231,40 @@
     }, 6500);
     $("#mascotFigure").addEventListener("click", (event) => {
       if (event.target.closest && event.target.closest(".bubble-action")) return;
-      mascotAnimation("mascot-spin");
-      openCompanionTip();
+      setMascotPose("waving", 1100);
+      if (activeView !== "savings") openCompanionTip();
     });
     $("#mascotFigure").addEventListener("keydown", (event) => {
       if (event.key === "Enter" || event.key === " ") {
         event.preventDefault();
-        mascotAnimation("mascot-spin");
-        openCompanionTip();
+        setMascotPose("waving", 1100);
+        if (activeView !== "savings") openCompanionTip();
       }
     });
-    window.addEventListener("pointermove", (event) => {
-      if (event.pointerType === "touch" || !model || !model.loaded) return;
-      if (pointerFrame) cancelAnimationFrame(pointerFrame);
-      pointerFrame = requestAnimationFrame(() => {
-        const rect = figure.getBoundingClientRect();
-        const x = Math.max(-1, Math.min(1, (event.clientX - (rect.left + rect.width / 2)) / Math.max(rect.width / 2, 1)));
-        const y = Math.max(-1, Math.min(1, (event.clientY - (rect.top + rect.height / 2)) / Math.max(rect.height / 2, 1)));
-        const theta = Math.round(x * 22);
-        const phi = Math.round(78 + y * 7);
-        model.setAttribute("camera-orbit", theta + "deg " + phi + "deg auto");
-      });
-    }, { passive: true });
+    figure.addEventListener("mouseenter", () => {
+      setMascotPose("waving");
+    });
+    figure.addEventListener("mouseleave", () => {
+      if (currentMascotPose === "waving") setMascotPose(restingMascotPose());
+    });
   }
 
   function bindEvents() {
+    document.addEventListener("focusin", (event) => {
+      if (event.target.matches && event.target.matches("input, textarea, select")) setMascotPose("thinking");
+    });
+    document.addEventListener("focusout", (event) => {
+      if (!event.target.matches || !event.target.matches("input, textarea, select")) return;
+      setTimeout(() => {
+        const active = document.activeElement;
+        if (currentMascotPose === "thinking" && !(active && active.matches && active.matches("input, textarea, select"))) {
+          setMascotPose(restingMascotPose());
+        }
+      }, 0);
+    });
+    document.addEventListener("input", (event) => {
+      if (event.target.matches && event.target.matches("input, textarea, select")) setMascotPose("thinking", 950);
+    });
     $("#signInTab").addEventListener("click", () => startAuth("signin"));
     $("#signUpTab").addEventListener("click", () => startAuth("signup"));
     $("#authForm").addEventListener("submit", (event) => {
@@ -1005,6 +1288,9 @@
     $("#addAccountTop").addEventListener("click", openAccountDialog);
     $("#addAccountTab").addEventListener("click", openAccountDialog);
     $("#cancelEntry").addEventListener("click", closeEntryDialog);
+    $("#cancelSavingsDialog").addEventListener("click", closeSavingsDialog);
+    $("#savingsForm").addEventListener("submit", saveSavingsAction);
+    $("#savingsForm").addEventListener("input", () => $("#savingsDialogError").classList.add("is-hidden"));
     $("#entryForm").addEventListener("submit", (event) => {
       event.preventDefault();
       if (dialogKind === "transaction") saveTransaction();
@@ -1072,6 +1358,11 @@
         openEntry(entryButton.dataset.entry);
         return;
       }
+      const savingsButton = event.target.closest("[data-savings-action]");
+      if (savingsButton) {
+        openSavingsDialog(savingsButton.dataset.savingsAction);
+        return;
+      }
       const editButton = event.target.closest("[data-edit]");
       if (editButton) {
         openTransactionForEdit(editButton.dataset.edit);
@@ -1132,6 +1423,7 @@
       setView("home");
       renderAll();
       startWelcome();
+      setMascotPose("celebrating", 1100);
     } else {
       authScreen.classList.remove("is-hidden");
       appShell.classList.add("is-hidden");

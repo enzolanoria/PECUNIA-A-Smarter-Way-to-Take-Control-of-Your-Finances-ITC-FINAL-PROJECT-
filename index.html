@@ -13,8 +13,11 @@
   <title>PECUNIA — money in view</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="preconnect" href="https://fonts.cdnfonts.com" crossorigin>
+  <link href="https://fonts.cdnfonts.com/css/lemon-milk" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='13' fill='%23B6E865'/%3E%3Cpath d='M12 10h16v5H17v5h9v5h-9v7h-5z' fill='%232C0E45'/%3E%3C/svg%3E">
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
   <link rel="stylesheet" href="styles.css">
   <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.4.0/model-viewer.min.js"></script>
   <script defer src="app.js"></script>
@@ -119,7 +122,7 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14M5 12h14M5 19h14"/><circle cx="3.5" cy="5" r=".8" fill="currentColor"/><circle cx="3.5" cy="12" r=".8" fill="currentColor"/><circle cx="3.5" cy="19" r=".8" fill="currentColor"/></svg><span>Transactions</span>
         </button>
         <button class="nav-item" type="button" data-view="savings">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 10.5a7.5 7.5 0 0 0-14.2-1.2M4.5 10.5l.8-3.2 3.1 1.2M4.5 13.5a7.5 7.5 0 0 0 14.2 1.2m.8-1.2-.8 3.2-3.1-1.2"/><path d="M12 8.5v7m2.3-5.4c-.5-.8-1.2-1.1-2.3-1.1-1.2 0-2 .5-2 1.3 0 2 4.3.8 4.3 2.8 0 .8-.8 1.4-2.3 1.4-1.1 0-1.9-.4-2.4-1.2"/></svg><span>Savings</span><span class="nav-soon">SOON</span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 10.5a7.5 7.5 0 0 0-14.2-1.2M4.5 10.5l.8-3.2 3.1 1.2M4.5 13.5a7.5 7.5 0 0 0 14.2 1.2m.8-1.2-.8 3.2-3.1-1.2"/><path d="M12 8.5v7m2.3-5.4c-.5-.8-1.2-1.1-2.3-1.1-1.2 0-2 .5-2 1.3 0 2 4.3.8 4.3 2.8 0 .8-.8 1.4-2.3 1.4-1.1 0-1.9-.4-2.4-1.2"/></svg><span>Savings</span>
         </button>
         <button class="nav-item" type="button" data-view="settings">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1a1.7 1.7 0 1 1-2.4 2.4L17 17.4a1.7 1.7 0 0 0-2.9 1.2v.2a1.7 1.7 0 1 1-3.4 0v-.2a1.7 1.7 0 0 0-2.9-1.2l-.1.1a1.7 1.7 0 1 1-2.4-2.4l.1-.1a1.7 1.7 0 0 0-1.2-2.9H4a1.7 1.7 0 1 1 0-3.4h.2a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a1.7 1.7 0 1 1 2.4-2.4l.1.1a1.7 1.7 0 0 0 2.9-1.2V2a1.7 1.7 0 1 1 3.4 0v.2a1.7 1.7 0 0 0 2.9 1.2l.1-.1a1.7 1.7 0 1 1 2.4 2.4l-.1.1a1.7 1.7 0 0 0 1.2 2.9h.2a1.7 1.7 0 1 1 0 3.4h-.2a1.7 1.7 0 0 0-1.2 2.9Z"/></svg><span>Settings</span>
@@ -168,7 +171,7 @@
           <div class="mascot-stage" id="mascotStage">
             <div class="speech-bubble" id="companionBubble">
               <span class="bubble-spark" aria-hidden="true">✳</span>
-              <p class="bubble-kicker" id="bubbleKicker">YOUR PECUNIA PAL</p>
+              <p class="bubble-kicker" id="bubbleKicker">ZENO · YOUR PECUNIA PAL</p>
               <p class="bubble-copy" id="mascotText" aria-live="polite"></p>
               <div class="bubble-actions" id="bubbleActions">
                 <button type="button" class="bubble-action bubble-action--primary" data-mascot-action="cash-in">Log Cash In</button>
@@ -176,23 +179,8 @@
                 <button type="button" class="bubble-action bubble-action--quiet" data-mascot-action="dismiss">Got it!</button>
               </div>
             </div>
-            <div class="mascot-figure" id="mascotFigure" role="button" tabindex="0" aria-label="PECUNIA mascot. Press Enter for a money tip.">
-              <model-viewer id="mascotModel" src="assets/mascot.glb" alt="A small lime-green hooded cat mascot" camera-controls disable-zoom auto-rotate rotation-per-second="10deg" interaction-prompt="none" shadow-intensity="0.25" exposure="1.1" loading="eager">
-              </model-viewer>
-              <svg class="mascot-fallback" viewBox="0 0 220 250" role="img" aria-label="Lime green hooded cat">
-                  <ellipse cx="110" cy="227" rx="59" ry="10" fill="#17111b" opacity=".32"/>
-                  <path d="M43 88c-5-29 10-58 34-72l10 28c15-8 31-9 47-4l14-24c27 15 41 42 36 72l-8 47H52z" fill="#a9df57"/>
-                  <path d="m65 60-4-36 29 23m67 10 17-31-34 11" fill="#b6e865"/>
-                  <path d="M40 108c0-32 28-57 70-57s70 25 70 57v53c0 39-31 63-70 63s-70-24-70-63z" fill="#b6e865"/>
-                  <path d="M49 106c7-21 27-36 61-36s54 15 61 36v48c0 30-26 48-61 48s-61-18-61-48z" fill="#c4f27b"/>
-                  <ellipse cx="84" cy="125" rx="6" ry="9" fill="#2c0e45"/><ellipse cx="136" cy="125" rx="6" ry="9" fill="#2c0e45"/>
-                  <path d="M105 137q5-5 10 0l-5 6z" fill="#e48794"/><path d="M110 143v5m0 0q-7 8-13 1m13-1q7 8 13 1" fill="none" stroke="#2c0e45" stroke-width="3" stroke-linecap="round"/>
-                  <path d="M63 163q17-11 34 0m26 0q17-11 34 0" fill="none" stroke="#96ce49" stroke-width="4" stroke-linecap="round"/>
-                  <path d="M35 153q-15 9-12 27 13 7 24-2m138-25q15 9 12 27-13 7-24-2" fill="#a9df57"/>
-                  <path d="M76 208v15m68-15v15" stroke="#8abd43" stroke-width="12" stroke-linecap="round"/>
-                  <path d="M82 91q-10-6-19 1m75-1q10-6 19 1" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="5" stroke-linecap="round"/>
-                  <path d="m48 91 7-7m117 7-7-7" stroke="#e8ffc4" stroke-width="3" stroke-linecap="round"/>
-              </svg>
+            <div class="mascot-figure" id="mascotFigure" role="button" tabindex="0" aria-label="Zeno, the PECUNIA mascot. Press Enter for a money tip.">
+              <div id="mascotMount" class="h-full w-full"></div>
             </div>
             <span class="mascot-orbit mascot-orbit--one" aria-hidden="true">₱</span>
             <span class="mascot-orbit mascot-orbit--two" aria-hidden="true">✳</span>
@@ -294,7 +282,54 @@
         </section>
       </section>
 
-      <section class="view-panel blank-view" data-view-panel="savings" aria-label="Savings" hidden></section>
+      <section class="view-panel savings-view" data-view-panel="savings" aria-labelledby="savingsHeading" hidden>
+        <div class="page-heading savings-page-heading">
+          <div>
+            <p class="eyebrow panel-eyebrow">BUILDING MOMENTUM</p>
+            <h1 id="savingsHeading">Saving for what matters</h1>
+            <p>Small steps add up. Keep your progress in view.</p>
+          </div>
+          <button class="button button--lime" type="button" data-savings-action="contribute">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+            Add savings
+          </button>
+        </div>
+
+        <div class="savings-layout">
+          <article class="savings-progress-panel" aria-labelledby="savingsProgressTitle">
+            <div class="savings-progress-heading">
+              <span class="savings-progress-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 15.5c1.3-2.2 3-3.3 5-3.3 2.1 0 3.8 1.1 5 3.3 1.2-2.2 2.9-3.3 5-3.3"/><path d="M5 18.5c1.2-1.8 2.5-2.7 4-2.7s2.8.9 4 2.7c1.2-1.8 2.5-2.7 4-2.7s2.8.9 4 2.7M12 4v5m-2.5-2.5h5"/></svg></span>
+              <h2 id="savingsProgressTitle">Total Savings</h2>
+            </div>
+            <p class="savings-percentage" id="savingsPercentage">0%</p>
+            <p class="savings-mood-copy" id="savingsMascotMessage" aria-live="polite">A first step starts your savings story.</p>
+            <div class="savings-mascot-well" id="savingsMascotWell" role="group" aria-label="Savings progress mascot">
+              <span class="savings-mascot-glow" aria-hidden="true"></span>
+            </div>
+            <div class="savings-progress-track" id="savingsProgressTrack" role="progressbar" aria-label="Savings target progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+              <span id="savingsProgressFill"></span>
+            </div>
+            <div class="savings-progress-footer">
+              <strong id="savingsAmountProgress">₱0 / ₱1,750</strong>
+              <button class="text-link savings-target-button" type="button" data-savings-action="target">Edit target</button>
+            </div>
+          </article>
+
+          <section class="savings-goals-panel" aria-labelledby="savingsGoalsHeading">
+            <div class="savings-goals-heading">
+              <div class="savings-goals-title">
+                <span class="savings-goals-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3.5h12v17l-6-3.8-6 3.8z"/></svg></span>
+                <h2 id="savingsGoalsHeading">Your Goals</h2>
+              </div>
+              <button class="button button--lime savings-new-goal" type="button" data-savings-action="goal">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                New goal
+              </button>
+            </div>
+            <div class="savings-goals-list" id="savingsGoals"></div>
+          </section>
+        </div>
+      </section>
       <section class="view-panel blank-view" data-view-panel="settings" aria-label="Settings" hidden></section>
     </main>
 
@@ -339,6 +374,39 @@
     </form>
   </dialog>
 
+  <dialog id="savingsDialog" class="entry-dialog savings-dialog" aria-labelledby="savingsDialogTitle">
+    <form method="dialog" class="dialog-dismiss-form"><button class="dialog-close" type="submit" aria-label="Close savings dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+    <div class="dialog-heading"><span class="dialog-icon" id="savingsDialogIcon"></span><div><p class="eyebrow panel-eyebrow" id="savingsDialogEyebrow">YOUR SAVINGS</p><h2 id="savingsDialogTitle">Add savings</h2><p id="savingsDialogSubtitle">Every little bit can move you closer.</p></div></div>
+    <form id="savingsForm" class="entry-form" novalidate>
+      <label class="field" id="savingsGoalNameField" hidden><span>Goal name</span><input id="savingsGoalName" name="goalName" type="text" maxlength="40" placeholder="e.g. A new bike" autocomplete="off"></label>
+      <label class="field" id="savingsGoalSelectField" hidden><span>Add this to a goal <small class="optional-label">OPTIONAL</small></span><select id="savingsGoalSelect" name="goal"></select></label>
+      <div class="amount-field-wrap">
+        <label for="savingsAmount" id="savingsAmountLabel">Amount to add</label>
+        <div class="amount-input-wrap"><span>₱</span><input id="savingsAmount" name="amount" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="0.00" required></div>
+      </div>
+      <div class="dialog-error is-hidden" id="savingsDialogError" role="alert"></div>
+      <div class="dialog-actions"><button type="button" class="button button--ghost" id="cancelSavingsDialog">Cancel</button><button type="submit" class="button button--lime" id="saveSavingsButton">Add savings</button></div>
+    </form>
+  </dialog>
+
   <div id="toast" class="toast" role="status" aria-live="polite"><span class="toast-check">✓</span><span id="toastText"></span></div>
+  <template id="mascotTemplate">
+    <model-viewer class="block h-full w-full object-contain" src="assets/mascot.glb" alt="Zeno, the PECUNIA mascot, a small lime-green hooded cat" camera-controls disable-zoom interaction-prompt="none" shadow-intensity="0.25" exposure="1.1" loading="eager"></model-viewer>
+    <svg class="mascot-fallback" viewBox="0 0 220 250" role="img" aria-label="Zeno, the lime-green hooded cat">
+      <ellipse cx="110" cy="227" rx="59" ry="10" fill="#17111b" opacity=".32"/>
+      <path d="M43 88c-5-29 10-58 34-72l10 28c15-8 31-9 47-4l14-24c27 15 41 42 36 72l-8 47H52z" fill="#a9df57"/>
+      <path d="m65 60-4-36 29 23m67 10 17-31-34 11" fill="#b6e865"/>
+      <path d="M40 108c0-32 28-57 70-57s70 25 70 57v53c0 39-31 63-70 63s-70-24-70-63z" fill="#b6e865"/>
+      <path d="M49 106c7-21 27-36 61-36s54 15 61 36v48c0 30-26 48-61 48s-61-18-61-48z" fill="#c4f27b"/>
+      <ellipse cx="84" cy="125" rx="6" ry="9" fill="#2c0e45"/><ellipse cx="136" cy="125" rx="6" ry="9" fill="#2c0e45"/>
+      <path d="M105 137q5-5 10 0l-5 6z" fill="#e48794"/><path d="M110 143v5m0 0q-7 8-13 1m13-1q7 8 13 1" fill="none" stroke="#2c0e45" stroke-width="3" stroke-linecap="round"/>
+      <path d="M63 163q17-11 34 0m26 0q17-11 34 0" fill="none" stroke="#96ce49" stroke-width="4" stroke-linecap="round"/>
+      <path d="M35 153q-15 9-12 27 13 7 24-2m138-25q15 9 12 27-13 7-24-2" fill="#a9df57"/>
+      <path d="M76 208v15m68-15v15" stroke="#8abd43" stroke-width="12" stroke-linecap="round"/>
+      <path d="M82 91q-10-6-19 1m75-1q10-6 19 1" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="5" stroke-linecap="round"/>
+      <path d="m48 91 7-7m117 7-7-7" stroke="#e8ffc4" stroke-width="3" stroke-linecap="round"/>
+    </svg>
+  </template>
+  <div class="hidden relative grid place-items-center transition-transform duration-300 ease-out origin-bottom hover:scale-105 rotate-3 -rotate-3 -translate-y-1 scale-105 animate-bounce animate-pulse opacity-80 motion-reduce:transition-none motion-reduce:animate-none" aria-hidden="true"></div>
 </body>
 </html>
