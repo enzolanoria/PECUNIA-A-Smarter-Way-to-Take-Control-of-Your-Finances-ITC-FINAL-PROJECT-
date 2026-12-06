@@ -2,7 +2,32 @@
   "use strict";
 
   const STORAGE_KEY = "pecunia.state.v1";
-  const currency = new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP", minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const THEME_STORAGE_KEY = "pecunia.theme.v1";
+  const ACCENT_STORAGE_KEY = "pecunia.accent.v1";
+  const SETTINGS_STORAGE_KEY = "pecunia.settings.v1";
+  const allowedAccents = ["lime", "violet", "slate"];
+
+  function loadSettingsPreferences() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(SETTINGS_STORAGE_KEY) || "null");
+      return {
+        accent: saved && allowedAccents.includes(saved.accent) ? saved.accent : "lime",
+        activityNotifications: !saved || saved.activityNotifications !== false
+      };
+    } catch (error) {
+      return { accent: "lime", activityNotifications: true };
+    }
+  }
+
+  let settingsPreferences = loadSettingsPreferences();
+  const currency = new Intl.NumberFormat("en-PH", {
+    style: "currency",
+    currency: "PHP",
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  });
+
+  // Categories and icon paths used throughout the app.
   const expenseCategories = [
     { id: "food", label: "Food & drink", icon: "food", color: "#B6E865" },
     { id: "transport", label: "Transport", icon: "transport", color: "#7BD4B0" },
@@ -22,9 +47,15 @@
     { id: "other", label: "Other", icon: "other", color: "#79BFE0" }
   ];
   const iconPaths = {
-    home: '<rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.6"/>',
+    home: '<rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/>' +
+      '<rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/>' +
+      '<rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/>' +
+      '<rect x="13.5" y="13.5" width="7" height="7" rx="1.6"/>',
     accounts: '<rect x="3.5" y="5.5" width="17" height="14" rx="2.4"/><path d="M3.5 9.5h17M7 14h4"/>',
-    list: '<path d="M7 5h13M7 12h13M7 19h13"/><circle cx="3.5" cy="5" r=".7" fill="currentColor"/><circle cx="3.5" cy="12" r=".7" fill="currentColor"/><circle cx="3.5" cy="19" r=".7" fill="currentColor"/>',
+    list: '<path d="M7 5h13M7 12h13M7 19h13"/>' +
+      '<circle cx="3.5" cy="5" r=".7" fill="currentColor"/>' +
+      '<circle cx="3.5" cy="12" r=".7" fill="currentColor"/>' +
+      '<circle cx="3.5" cy="19" r=".7" fill="currentColor"/>',
     search: '<circle cx="10.7" cy="10.7" r="6.7"/><path d="m16 16 4.5 4.5"/>',
     food: '<path d="M5 3v7m4-7v7m-4-3.5h4M7 10v11M16 3v18m0-18c3 2 4 5 4 9h-4"/>',
     transport: '<path d="m5 16 1.5-7h11L19 16v4h-2v-2H7v2H5zM6.5 12h11M8 15h.01M16 15h.01M8 9l1-3h6l1 3"/>',
@@ -36,7 +67,8 @@
     income: '<path d="M12 20V4m0 0L5.5 10.5M12 4l6.5 6.5"/>',
     transfer: '<path d="M5 8h14l-3.5-3.5M19 16H5l3.5 3.5"/>',
     gift: '<path d="M4 10h16v10H4zM3 6h18v4H3zM12 6v14m0-14H8.5A2.5 2.5 0 1 1 11 3.5L12 6Zm0 0h3.5A2.5 2.5 0 1 0 13 3.5L12 6Z"/>',
-    refund: '<path d="M5.5 8A7.5 7.5 0 1 1 4.8 15M4.5 3.5v5h5"/><path d="M12 8v8m2.3-6.2c-.5-.7-1.2-1-2.3-1-1.2 0-2 .5-2 1.3 0 1.8 4.3.7 4.3 2.7 0 .8-.8 1.4-2.3 1.4-1.1 0-1.9-.4-2.4-1.1"/>',
+    refund: '<path d="M5.5 8A7.5 7.5 0 1 1 4.8 15M4.5 3.5v5h5"/>' +
+      '<path d="M12 8v8m2.3-6.2c-.5-.7-1.2-1-2.3-1-1.2 0-2 .5-2 1.3 0 1.8 4.3.7 4.3 2.7 0 .8-.8 1.4-2.3 1.4-1.1 0-1.9-.4-2.4-1.1"/>',
     work: '<rect x="3.5" y="7" width="17" height="13" rx="2"/><path d="M8 7V4h8v3M3.5 12h17m-11 0v2h5v-2"/>',
     other: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5m0-8h.01"/>',
     edit: '<path d="m4 16.5-.8 4.3 4.3-.8L19 8.5 15.5 5zM13.5 7l3.5 3.5"/>',
@@ -65,6 +97,7 @@
     sleeping: "sleeping"
   };
 
+  // Read saved data and initialize the in-memory app state.
   function defaultState() {
     return {
       user: null,
@@ -122,8 +155,6 @@
   let mascotTipIndex = 0;
   let mascotPoseTimer = null;
   let currentMascotPose = "idle";
-  let mascotHomeParent = null;
-  let mascotHomeNext = null;
   let savingsDialogMode = "contribute";
 
   const $ = (selector, root) => (root || document).querySelector(selector);
@@ -136,10 +167,17 @@
   const transactionFields = $("#transactionFields");
   const accountFields = $("#accountFields");
 
+  // Build the reusable Tailwind-powered Zeno mascot.
   function Mascot({ pose = "idle", className = "h-full w-full" } = {}) {
     const initialPose = Object.prototype.hasOwnProperty.call(mascotPoseClasses, pose) ? pose : "idle";
     const root = document.createElement("div");
-    root.className = "pecunia-mascot relative grid place-items-center origin-bottom transition-transform duration-300 ease-out motion-reduce:transition-none motion-reduce:animate-none " + className;
+    root.className = [
+      "pecunia-mascot",
+      "relative grid place-items-center origin-bottom",
+      "transition-transform duration-300 ease-out",
+      "motion-reduce:transition-none motion-reduce:animate-none",
+      className
+    ].join(" ");
     root.setAttribute("role", "img");
     root.appendChild($("#mascotTemplate").content.cloneNode(true));
     const indicator = document.createElement("span");
@@ -163,6 +201,7 @@
   window.PECUNIA.Mascot = Mascot;
   window.PECUNIA.setMascotPose = setMascotPose;
 
+  // Mascot state and shared display helpers.
   function restingMascotPose() {
     if (activeView === "savings") return savingsMood().pose;
     return activeView === "settings" ? "sleeping" : "idle";
@@ -178,7 +217,13 @@
     }
     if (figure) {
       figure.dataset.pose = nextPose;
-      figure.setAttribute("aria-label", "Zeno, the PECUNIA mascot, " + mascotPoseLabels[nextPose] + (activeView === "savings" ? ". Drag to rotate or activate to wave." : ". Drag to rotate or activate for a money tip."));
+      const interactionHint = activeView === "savings"
+        ? ". Drag to rotate or activate to wave."
+        : ". Drag to rotate or activate for a money tip.";
+      figure.setAttribute(
+        "aria-label",
+        "Zeno, the PECUNIA mascot, " + mascotPoseLabels[nextPose] + interactionHint
+      );
     }
     clearTimeout(mascotPoseTimer);
     mascotPoseTimer = duration ? setTimeout(() => setMascotPose(restingMascotPose()), duration) : null;
@@ -188,6 +233,46 @@
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (error) { /* The app remains usable for this visit. */ }
   }
 
+  function applyTheme(theme) {
+    const nextTheme = ["light", "dark", "violet"].includes(theme) ? theme : "dark";
+    document.documentElement.dataset.theme = nextTheme;
+    const description = $("#themeDescription");
+    const labels = { light: "Light", dark: "Plum", violet: "Violet" };
+    $$('[data-theme-choice]').forEach((button) => {
+      button.setAttribute("aria-pressed", String(button.dataset.themeChoice === nextTheme));
+    });
+    if (description) description.textContent = labels[nextTheme] + " theme selected. Your choice is saved on this device.";
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, nextTheme);
+    } catch (error) {
+      // The selected theme still applies until the page closes.
+    }
+  }
+
+  function applyAccent(accent) {
+    const nextAccent = allowedAccents.includes(accent) ? accent : "lime";
+    settingsPreferences.accent = nextAccent;
+    document.documentElement.dataset.accent = nextAccent;
+    $$('[data-accent-choice]').forEach((button) => {
+      button.setAttribute("aria-pressed", String(button.dataset.accentChoice === nextAccent));
+    });
+    try {
+      localStorage.setItem(ACCENT_STORAGE_KEY, nextAccent);
+      localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(settingsPreferences));
+    } catch (error) {
+      // The selected accent still applies until the page closes.
+    }
+  }
+
+  function saveSettingsPreferences() {
+    try {
+      localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(settingsPreferences));
+    } catch (error) {
+      // Preferences still apply until the page closes.
+    }
+  }
+
+  // General-purpose text, currency, and date helpers.
   function svgIcon(name, extraClass) {
     const path = iconPaths[name] || iconPaths.other;
     return '<svg class="' + (extraClass || "") + '" viewBox="0 0 24 24" aria-hidden="true">' + path + "</svg>";
@@ -229,6 +314,7 @@
     return transaction.type === "income" ? value : -value;
   }
 
+  // Balance calculations and transaction sorting.
   function accountBalance(id) {
     const account = accountById(id);
     if (!account) return 0;
@@ -286,6 +372,7 @@
     return local.toISOString().slice(0, 16);
   }
 
+  // Page navigation and view rendering.
   function showToast(message) {
     $("#toastText").textContent = message;
     const toast = $("#toast");
@@ -314,7 +401,7 @@
     positionMascotForView(view);
     if (view === "savings") renderSavings();
     setMascotPose(view === "savings" ? savingsMood().pose : view === "settings" ? "sleeping" : "idle");
-    if (!keepScroll) window.scrollTo({ top: 0, behavior: "smooth" });
+    if (!keepScroll) window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   }
 
   function renderHeader() {
@@ -333,10 +420,31 @@
 
   function renderAll() {
     renderHeader();
+    renderSettings();
     renderHome();
     renderSavings();
     renderAccounts();
     renderTransactions();
+  }
+
+  function renderSettings() {
+    const email = state.user && state.user.email ? state.user.email : "No email added";
+    $("#settingsAvatar").textContent = initials(userName());
+    $("#settingsProfileName").textContent = state.user && state.user.name ? state.user.name : userName();
+    $("#settingsProfileEmail").textContent = email;
+
+    $$('[data-theme-choice]').forEach((button) => {
+      button.setAttribute("aria-pressed", String(button.dataset.themeChoice === document.documentElement.dataset.theme));
+    });
+    $$('[data-accent-choice]').forEach((button) => {
+      button.setAttribute("aria-pressed", String(button.dataset.accentChoice === settingsPreferences.accent));
+    });
+
+    const notificationSwitch = $('[data-setting-toggle="notifications"]');
+    const notificationsOn = settingsPreferences.activityNotifications;
+    notificationSwitch.setAttribute("aria-checked", String(notificationsOn));
+    notificationSwitch.setAttribute("aria-label", "Activity notifications " + (notificationsOn ? "on" : "off"));
+    $("#notificationPreferenceStatus").textContent = notificationsOn ? "On" : "Off";
   }
 
   function renderHome() {
@@ -380,7 +488,16 @@
     track.setAttribute("aria-valuetext", percent + "% of savings target");
 
     if (!state.savingsGoals.length) {
-      goals.innerHTML = '<div class="savings-empty"><span class="savings-empty-icon" aria-hidden="true">✳</span><strong>A goal gives your savings a destination.</strong><p>Name something you’re looking forward to and track its progress here.</p><button class="text-link" type="button" data-savings-action="goal">Create your first goal <span aria-hidden="true">→</span></button></div>';
+      goals.innerHTML = `
+        <div class="savings-empty">
+          <span class="savings-empty-icon" aria-hidden="true">✳</span>
+          <strong>A goal gives your savings a destination.</strong>
+          <p>Name something you’re looking forward to and track its progress here.</p>
+          <button class="text-link" type="button" data-savings-action="goal">
+            Create your first goal <span aria-hidden="true">→</span>
+          </button>
+        </div>
+      `.trim();
       return;
     }
 
@@ -388,13 +505,33 @@
       const goalTarget = Math.max(1, Number(goal.target) || 1);
       const saved = Math.max(0, Number(goal.saved) || 0);
       const goalPercent = Math.min(100, Math.round((saved / goalTarget) * 100));
-      return '<article class="savings-goal-card">' +
-        '<div class="savings-goal-top"><span class="savings-goal-icon" aria-hidden="true">' + svgIcon("savings") + '</span>' +
-        '<div class="savings-goal-copy"><h3>' + esc(goal.name || "Savings goal") + '</h3><p>' + (goalPercent >= 100 ? "Goal reached" : "Keep it going") + '</p></div>' +
-        '<strong class="savings-goal-target">' + money(goalTarget) + '</strong></div>' +
-        '<div class="savings-goal-track" role="progressbar" aria-label="' + esc(goal.name || "Savings goal") + ' progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + goalPercent + '"><span style="width:' + goalPercent + '%"></span></div>' +
-        '<div class="savings-goal-footer"><span>' + money(saved) + ' saved</span><span>' + goalPercent + '%</span></div>' +
-        '</article>';
+      return `
+        <article class="savings-goal-card">
+          <div class="savings-goal-top">
+            <span class="savings-goal-icon" aria-hidden="true">
+              ${svgIcon("savings")}
+            </span>
+            <div class="savings-goal-copy">
+              <h3>${esc(goal.name || "Savings goal")}</h3>
+              <p>${goalPercent >= 100 ? "Goal reached" : "Keep it going"}</p>
+            </div>
+            <strong class="savings-goal-target">${money(goalTarget)}</strong>
+          </div>
+          <div
+            class="savings-goal-track"
+            role="progressbar"
+            aria-label="${esc(goal.name || "Savings goal")} progress"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            aria-valuenow="${goalPercent}">
+            <span style="width: ${goalPercent}%"></span>
+          </div>
+          <div class="savings-goal-footer">
+            <span>${money(saved)} saved</span>
+            <span>${goalPercent}%</span>
+          </div>
+        </article>
+      `.trim();
     }).join("");
   }
 
@@ -422,10 +559,8 @@
     }
 
     if (view === "home") {
-      stage.classList.remove("is-docked", "is-savings", "is-intro");
-      if (mascotHomeParent && stage.parentNode !== mascotHomeParent) {
-        mascotHomeParent.insertBefore(stage, mascotHomeNext && mascotHomeNext.parentNode === mascotHomeParent ? mascotHomeNext : null);
-      }
+      stage.classList.remove("is-savings", "is-intro");
+      dockMascot(true);
       return;
     }
 
@@ -462,21 +597,57 @@
     const all = Boolean(options && options.all);
     const note = (transaction.note || "").trim();
     const mainLabel = note || category.label;
-    const details = esc(category.label) + '<span class="meta-separator">·</span>' + esc(accountName(transaction.accountId));
+    const details = [
+      esc(category.label),
+      '<span class="meta-separator">·</span>',
+      esc(accountName(transaction.accountId))
+    ].join("");
     const time = transactionTime(transaction.date);
-    const actions = !all ? "" :
-      '<div class="transaction-row-actions">' +
-      '<button class="row-action" type="button" data-edit="' + esc(transaction.id) + '" aria-label="Edit ' + esc(mainLabel) + '">' + svgIcon("edit") + "</button>" +
-      '<button class="row-action row-action--delete" type="button" data-delete="' + esc(transaction.id) + '" aria-label="Delete ' + esc(mainLabel) + '">' + svgIcon("trash") + "</button>" +
-      "</div>";
+    const actions = !all ? "" : `
+      <div class="transaction-row-actions">
+        <button
+          class="row-action"
+          type="button"
+          data-edit="${esc(transaction.id)}"
+          aria-label="Edit ${esc(mainLabel)}">
+          ${svgIcon("edit")}
+        </button>
+        <button
+          class="row-action row-action--delete"
+          type="button"
+          data-delete="${esc(transaction.id)}"
+          aria-label="Delete ${esc(mainLabel)}">
+          ${svgIcon("trash")}
+        </button>
+      </div>
+    `.trim();
     const amount = (income ? "+" : "−") + money(Number(transaction.amount) || 0);
-    const timeMarkup = '<span class="transaction-time">' + esc(time) + "</span>";
-    const categoryMarkup = all ? '<span class="transaction-category">' + esc(category.label) + "</span>" : "";
-    return '<article class="transaction-row ' + (all ? "transaction-row--all" : "transaction-row--compact") + '">' +
-      '<button class="transaction-main" type="button" data-edit="' + esc(transaction.id) + '" aria-label="Edit transaction, ' + esc(mainLabel) + '">' +
-      '<span class="transaction-icon ' + (income ? "is-income" : "is-expense") + '">' + svgIcon(category.icon) + "</span>" +
-      '<span class="transaction-copy"><span class="transaction-title">' + esc(mainLabel) + '</span><span class="transaction-meta">' + details + "</span></span></button>" +
-      categoryMarkup + '<span class="transaction-amount ' + (income ? "is-income" : "") + '">' + amount + timeMarkup + "</span>" + actions + "</article>";
+    const timeMarkup = `<span class="transaction-time">${esc(time)}</span>`;
+    const categoryMarkup = all
+      ? `<span class="transaction-category">${esc(category.label)}</span>`
+      : "";
+    const rowClass = all ? "transaction-row--all" : "transaction-row--compact";
+    const iconClass = income ? "is-income" : "is-expense";
+    const amountClass = income ? "is-income" : "";
+
+    return `
+      <article class="transaction-row ${rowClass}">
+        <button
+          class="transaction-main"
+          type="button"
+          data-edit="${esc(transaction.id)}"
+          aria-label="Edit transaction, ${esc(mainLabel)}">
+          <span class="transaction-icon ${iconClass}">${svgIcon(category.icon)}</span>
+          <span class="transaction-copy">
+            <span class="transaction-title">${esc(mainLabel)}</span>
+            <span class="transaction-meta">${details}</span>
+          </span>
+        </button>
+        ${categoryMarkup}
+        <span class="transaction-amount ${amountClass}">${amount}${timeMarkup}</span>
+        ${actions}
+      </article>
+    `.trim();
   }
 
   function expenseTotalsByCategory() {
@@ -500,9 +671,22 @@
     const radius = 70;
     const circumference = Math.PI * 2 * radius;
     if (!total) {
-      svg.innerHTML = '<circle class="donut-track" cx="100" cy="100" r="' + radius + '"/>' +
-        '<circle class="donut-track" cx="100" cy="100" r="53" style="stroke:rgba(255,255,255,.035);stroke-width:1.2;stroke-dasharray:3 6"/>';
-      legend.innerHTML = '<div class="empty-chart-copy"><span class="legend-swatch" style="background:rgba(255,255,255,.18)"></span><span class="legend-name">No expenses yet</span><span class="legend-percent">—</span></div>';
+      svg.innerHTML = `
+        <circle class="donut-track" cx="100" cy="100" r="${radius}"/>
+        <circle
+          class="donut-track"
+          cx="100"
+          cy="100"
+          r="53"
+          style="stroke: rgba(255,255,255,.035); stroke-width: 1.2; stroke-dasharray: 3 6"/>
+      `;
+      legend.innerHTML = `
+        <div class="empty-chart-copy">
+          <span class="legend-swatch" style="background: rgba(255,255,255,.18)"></span>
+          <span class="legend-name">No expenses yet</span>
+          <span class="legend-percent">—</span>
+        </div>
+      `;
       svg.setAttribute("aria-label", "No expenses have been logged yet.");
       return;
     }
@@ -533,6 +717,7 @@
     }).join("");
   }
 
+  // Account cards and account-specific activity.
   function renderAccounts() {
     if (!state.accounts.some((account) => account.id === state.activeAccountId)) state.activeAccountId = state.accounts[0].id;
     const tabs = $("#accountTabs");
@@ -560,13 +745,16 @@
     renderRecentTransactions($("#accountTransactions"), 5, account.id);
   }
 
+  // Transaction filtering and navigation.
   function transactionMatches(transaction) {
     const category = categoryFor(transaction.category, transaction.type).label.toLowerCase();
     const account = accountName(transaction.accountId).toLowerCase();
     const note = String(transaction.note || "").toLowerCase();
     const type = transaction.type === "income" ? "cash in income incoming" : "cash out expense outgoing";
     const query = searchQuery.trim().toLowerCase();
-    if (query && !(note.includes(query) || category.includes(query) || account.includes(query) || type.includes(query) || money(transaction.amount).toLowerCase().includes(query))) return false;
+    const matchesQuery = [note, category, account, type, money(transaction.amount)]
+      .some((value) => value.toLowerCase().includes(query));
+    if (query && !matchesQuery) return false;
     return filterChips.every((chip) => chip.type === "account" ? transaction.accountId === chip.value : transaction.category === chip.value);
   }
 
@@ -638,13 +826,23 @@
       '<p class="filter-group-label">CATEGORY</p>' + (categoryOptions || '<p class="filter-group-label">All categories added</p>');
   }
 
+  // Notifications and profile popovers.
   function renderNotifications() {
     const unread = state.notifications.filter((notification) => !notification.read).length;
     $("#notificationDot").classList.toggle("is-hidden", unread === 0);
     const target = $("#notificationPopover");
     if (!state.notifications.length) {
-      target.innerHTML = '<div class="popover-heading"><strong>Notifications</strong><span>All caught up</span></div>' +
-        '<div class="notification-empty"><span class="notification-empty-icon">' + svgIcon("bell") + "</span><strong>It’s quiet in here.</strong><small>We’ll keep your recent money moves close by.</small></div>";
+      target.innerHTML = `
+        <div class="popover-heading">
+          <strong>Notifications</strong>
+          <span>All caught up</span>
+        </div>
+        <div class="notification-empty">
+          <span class="notification-empty-icon">${svgIcon("bell")}</span>
+          <strong>It’s quiet in here.</strong>
+          <small>We’ll keep your recent money moves close by.</small>
+        </div>
+      `;
       return;
     }
     const items = state.notifications.slice(0, 6).map((notification) => {
@@ -664,6 +862,7 @@
       '<button type="button" class="profile-menu-item profile-menu-item--logout" data-profile-action="logout">' + svgIcon("signout") + "Log out</button>";
   }
 
+  // Local sign-in and welcome flow.
   function startAuth(mode) {
     authMode = mode;
     const signup = mode === "signup";
@@ -719,19 +918,19 @@
     const firstName = userName().split(/\s+/)[0] || "there";
     const balance = totalBalance();
     if (balance > 0) return "Hi " + firstName + "! You have " + money(balance) + " across your accounts. Keep logging money in and out to see the full picture.";
-    if (state.transactions.some((transaction) => transaction.type === "expense")) return "Hi " + firstName + "! Your accounts are ready. Log a Cash In whenever money comes your way to bring your balances up to date.";
+    if (state.transactions.some((transaction) => transaction.type === "expense")) {
+      return `Hi ${firstName}! Your accounts are ready. Log a Cash In whenever money comes your way to bring your balances up to date.`;
+    }
     return "Hi " + firstName + "! I’m here to help you keep your money in view. Start with a Cash In to record what’s coming your way.";
   }
 
   function startWelcome() {
     const stage = $("#mascotStage");
-    if (mascotHomeParent && stage.parentNode !== mascotHomeParent) {
-      mascotHomeParent.insertBefore(stage, mascotHomeNext && mascotHomeNext.parentNode === mascotHomeParent ? mascotHomeNext : null);
-    }
+    dockMascot(false);
     const bubble = $("#companionBubble");
     const text = $("#mascotText");
     const actions = $("#bubbleActions");
-    stage.classList.remove("is-docked", "is-savings");
+    stage.classList.remove("is-savings");
     stage.classList.add("is-intro");
     bubble.classList.remove("is-closed");
     $("#bubbleKicker").textContent = "ZENO · YOUR PECUNIA PAL";
@@ -787,6 +986,7 @@
       '<button type="button" class="bubble-action bubble-action--quiet" data-mascot-action="dismiss">Got it!</button>';
   }
 
+  // Dialogs for transactions, accounts, and profile updates.
   function openEntry(type, transaction) {
     dialogKind = "transaction";
     editingTransactionId = transaction ? transaction.id : null;
@@ -844,8 +1044,21 @@
     $("#entryModeTabs").classList.add("is-hidden");
     $("#transactionFields").classList.add("is-hidden");
     $("#accountFields").classList.remove("is-hidden");
-    $("#accountFields").innerHTML = '<label class="field"><span>Account name</span><input id="newAccountName" name="accountName" maxlength="32" placeholder="e.g. Travel fund" autocomplete="off"></label>' +
-      '<p class="account-field-hint">' + svgIcon("info") + " New accounts start at ₱0.00. Add activity whenever you're ready.</p>";
+    $("#accountFields").innerHTML = `
+      <label class="field">
+        <span>Account name</span>
+        <input
+          id="newAccountName"
+          name="accountName"
+          maxlength="32"
+          placeholder="e.g. Travel fund"
+          autocomplete="off">
+      </label>
+      <p class="account-field-hint">
+        ${svgIcon("info")}
+        New accounts start at ₱0.00. Add activity whenever you're ready.
+      </p>
+    `;
     $("#saveEntryButton").innerHTML = 'Add account <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>';
     $("#dialogError").classList.add("is-hidden");
     entryForm.reset();
@@ -864,10 +1077,28 @@
     $("#entryModeTabs").classList.add("is-hidden");
     $("#transactionFields").classList.add("is-hidden");
     $("#accountFields").classList.remove("is-hidden");
-    $("#accountFields").innerHTML =
-      '<label class="field"><span>Your name</span><input id="profileNameInput" maxlength="48" autocomplete="name" value="' + esc(userName()) + '"></label>' +
-      '<label class="field"><span>Email address</span><input id="profileEmailInput" type="email" autocomplete="email" value="' + esc(state.user && state.user.email ? state.user.email : "") + '" required></label>' +
-      '<p class="account-field-hint">' + svgIcon("info") + " These details stay in this browser. Your password is not saved.</p>";
+    $("#accountFields").innerHTML = `
+      <label class="field">
+        <span>Your name</span>
+        <input
+          id="profileNameInput"
+          maxlength="48"
+          autocomplete="name"
+          value="${esc(userName())}">
+      </label>
+      <label class="field">
+        <span>Email address</span>
+        <input
+          id="profileEmailInput"
+          type="email"
+          autocomplete="email"
+          value="${esc(state.user && state.user.email ? state.user.email : "")}" required>
+      </label>
+      <p class="account-field-hint">
+        ${svgIcon("info")}
+        These details stay in this browser. Your password is not saved.
+      </p>
+    `;
     $("#saveEntryButton").innerHTML = 'Save details <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>';
     $("#dialogError").classList.add("is-hidden");
     entryForm.reset();
@@ -984,13 +1215,19 @@
     showToast(toastMessage);
   }
 
+  // Save, edit, and remove financial records.
   function addNotification(transaction) {
+    if (!settingsPreferences.activityNotifications) return;
+
     const category = categoryFor(transaction.category, transaction.type);
+    const entryType = transaction.type === "income" ? "Cash in" : "Cash out";
+    const recordSummary = `${entryType} · ${money(transaction.amount)} in ${accountName(transaction.accountId)} (${category.label})`;
+
     state.notifications.unshift({
       id: "notification-" + Date.now(),
       type: transaction.type,
       category: transaction.category,
-      text: (transaction.type === "income" ? "Cash in" : "Cash out") + " · " + money(transaction.amount) + " in " + accountName(transaction.accountId) + " (" + category.label + ")",
+      text: recordSummary,
       createdAt: new Date().toISOString(),
       read: false
     });
@@ -1172,6 +1409,7 @@
     renderTransactions();
   }
 
+  // Mascot reactions and event handling.
   function mascotAnimation(className) {
     const figure = $("#mascotFigure");
     figure.classList.remove("mascot-shock", "mascot-celebrate");
@@ -1214,6 +1452,7 @@
     }
   }
 
+  // Mount Zeno and connect page interactions.
   function setupModel() {
     const figure = $("#mascotFigure");
     const mount = $("#mascotMount");
@@ -1221,8 +1460,6 @@
     mount.replaceChildren(visual);
     setMascotPose("idle");
     const model = $("model-viewer", visual);
-    mascotHomeParent = $("#mascotStage").parentNode;
-    mascotHomeNext = $("#mascotStage").nextSibling;
     model.addEventListener("load", () => figure.classList.remove("is-fallback"));
     model.addEventListener("error", () => figure.classList.add("is-fallback"));
     setTimeout(() => {
@@ -1250,6 +1487,29 @@
   }
 
   function bindEvents() {
+    $$('[data-theme-choice]').forEach((button) => button.addEventListener("click", () => {
+      applyTheme(button.dataset.themeChoice);
+    }));
+    $$('[data-accent-choice]').forEach((button) => button.addEventListener("click", () => {
+      applyAccent(button.dataset.accentChoice);
+    }));
+    $('[data-setting-toggle="notifications"]').addEventListener("click", (event) => {
+      settingsPreferences.activityNotifications = event.currentTarget.getAttribute("aria-checked") !== "true";
+      saveSettingsPreferences();
+      renderSettings();
+    });
+    $$(".settings-jump a").forEach((link) => link.addEventListener("click", (event) => {
+      const section = $(link.getAttribute("href"));
+      if (!section) return;
+      event.preventDefault();
+      $$(".settings-jump a").forEach((item) => item.classList.toggle("is-active", item === link));
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        section.scrollIntoView();
+      } else {
+        section.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+      history.replaceState(null, "", link.getAttribute("href"));
+    }));
     document.addEventListener("focusin", (event) => {
       if (event.target.matches && event.target.matches("input, textarea, select")) setMascotPose("thinking");
     });
@@ -1414,6 +1674,8 @@
   }
 
   function init() {
+    applyTheme(document.documentElement.dataset.theme);
+    applyAccent(document.documentElement.dataset.accent || settingsPreferences.accent);
     bindEvents();
     setupModel();
     startAuth(authMode);
